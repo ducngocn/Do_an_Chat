@@ -1,0 +1,63 @@
+<aside class="sidebar">
+  <!-- My Profile -->
+  <div class="sidebar-profile">
+    <div class="avatar">{{ me?.fullName?.[0]?.toUpperCase() }}</div>
+    <div class="profile-info">
+      <span class="profile-name">{{ me?.fullName }}</span>
+      <span class="profile-tag">&#64;{{ me?.username }}</span>
+    </div>
+    <button class="btn-icon logout-btn" (click)="logout.emit()" title="Đăng xuất">⏻</button>
+  </div>
+
+  <!-- Search -->
+  <div class="sidebar-search">
+    <input class="input search-input" type="text" placeholder="🔍  Tìm kiếm..." [(ngModel)]="searchQuery">
+  </div>
+
+  <!-- Tabs -->
+  <div class="sidebar-tabs">
+    <button class="tab-btn" [class.active]="activeTab === 'users'" (click)="activeTab = 'users'">
+      Tin nhắn
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'groups'" (click)="activeTab = 'groups'">
+      Nhóm
+    </button>
+  </div>
+
+  <!-- User List -->
+  <div class="contact-list" *ngIf="activeTab === 'users'">
+    <div class="section-label">Người dùng ({{ filteredUsers.length }})</div>
+    <div
+      class="contact-item"
+      *ngFor="let user of filteredUsers"
+      [class.active]="isActiveUser(user)"
+      (click)="userSelected.emit(user)">
+      <div class="contact-avatar-wrap">
+        <div class="avatar">{{ getInitial(user.fullName) }}</div>
+        <span class="status-dot" [class.online]="user.online" [class.offline]="!user.online"></span>
+      </div>
+      <div class="contact-info">
+        <span class="contact-name">{{ user.fullName }}</span>
+        <span class="contact-sub">{{ user.online ? 'Đang hoạt động' : 'Offline' }}</span>
+      </div>
+    </div>
+    <div class="empty-state" *ngIf="filteredUsers.length === 0">Không tìm thấy</div>
+  </div>
+
+  <!-- Group List -->
+  <div class="contact-list" *ngIf="activeTab === 'groups'">
+    <div class="section-label">Nhóm của bạn</div>
+    <div
+      class="contact-item"
+      *ngFor="let group of filteredGroups"
+      [class.active]="isActiveGroup(group)"
+      (click)="groupSelected.emit(group)">
+      <div class="avatar group-avatar">👥</div>
+      <div class="contact-info">
+        <span class="contact-name">{{ group.groupName }}</span>
+        <span class="contact-sub">Nhóm chat</span>
+      </div>
+    </div>
+    <div class="empty-state" *ngIf="filteredGroups.length === 0">Chưa có nhóm nào</div>
+  </div>
+</aside>

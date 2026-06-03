@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: chatsphere
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/chatsphere?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: chatsphere_user
+    password: chatsphere_pass
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 2000ms
+
+minio:
+  endpoint: http://192.168.68.150:9000
+  access-key: admin
+  secret-key: admin123
+  bucket-name: chatsphere
+
+jwt:
+  secret: chatsphere-super-secret-key-for-hs256-algorithm-must-be-256-bits-long
+  expiration: 604800000  # 7 ngày (ms)
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.chatsphere: DEBUG
+    org.springframework.web.socket: INFO

@@ -1,0 +1,59 @@
+package com.chatsphere.service;
+
+import com.chatsphere.model.*;
+import com.chatsphere.repository.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class GroupService {
+
+    private final GroupRepository       groupRepository;
+    private final GroupMemberRepository groupMemberRepository;
+    private final UserRepository        userRepository;
+
+    @Transactional
+    public ChatGroup createGroup(String groupName, Long adminId) {
+        ChatGroup group = groupRepository.save(
+                ChatGroup.builder().groupName(groupName).adminId(adminId).build());
+
+        // Admin tự động là thành viên đầu tiên
+        addMember(group.getId(), adminId);
+        return group;
+    }
+
+    @Transactional
+    public void addMember(Long groupId, Long userId) {
+        if (!userRepository.existsById(userId)) throw new RuntimeException("User không tồn tại");
+        if (groupMemberRepository.existsByIdGroupIdAndIdUserId(groupId, userId)) return;
+
+        ChatGroup group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new RuntimeException("Nhóm không tồn tại"));
+        com.chatsphere.model.User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User không tồn tại"));
+
+        GroupMember member = new GroupMember();
+        member.setId(new GroupMemberId(groupId, userId));
+        member.setGroup(group);
+        member.setUser(user);
+        groupMemberRepository.save(member);
+    }
+
+    @Transactional
+    public void removeMember(Long groupId, Long targetUserId, Long requesterId) {
+        ChatGroup group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new RuntimeException("Nhóm không tồn tại"));
+        if (!group.getAdminId().equals(requesterId)) {
+            throw new RuntimeException("Chỉ Admin mới có quyền xóa thành viên");
+        }
+        groupMemberRepository.deleteByIdGroupIdAndIdUserId(groupId, targetUserId);
+    }
+
+    public List<ChatGroup> getGroupsForUser(Long userId) {
+        return groupRepository.findGroupsByUserId(userId);
+    }
+}

@@ -1,0 +1,26 @@
+<div class="chat-input-bar">
+  <!-- File button -->
+  <label class="attach-btn" title="Đính kèm file">
+    <input type="file" hidden
+           accept=".jpg,.jpeg,.png,.gif,.pdf,.docx,.zip"
+           (change)="onFileSelected($event)">
+    <span *ngIf="!uploading">📎</span>
+    <span *ngIf="uploading" class="uploading-dot">⏳</span>
+  </label>
+
+  <!-- Text area -->
+  <textarea
+    class="input msg-input"
+    rows="1"
+    placeholder="Nhập tin nhắn... (Enter để gửi)"
+    [(ngModel)]="text"
+    (keydown)="onKeydown($event)">
+  </textarea>
+
+  <!-- Send button -->
+  <button class="send-btn btn btn-primary"
+          [disabled]="!text.trim() && !uploading"
+          (click)="sendText()">
+    ➤
+  </button>
+</div>

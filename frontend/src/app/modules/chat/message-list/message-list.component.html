@@ -1,0 +1,57 @@
+<div class="message-list" #scrollContainer (scroll)="onScroll($event)">
+
+  <!-- Load more indicator -->
+  <div class="load-more" *ngIf="hasMore">
+    <button class="btn btn-ghost load-btn" *ngIf="!loading" (click)="loadMore.emit()">
+      Tải thêm tin nhắn
+    </button>
+    <div class="spinner" *ngIf="loading"></div>
+  </div>
+
+  <!-- Message bubbles -->
+  <div
+    class="message-wrap fade-in"
+    *ngFor="let msg of messages"
+    [class.mine]="isMine(msg)"
+    [class.theirs]="!isMine(msg)">
+
+    <!-- Avatar (chỉ hiện khi tin của người khác) -->
+    <div class="avatar msg-avatar" *ngIf="!isMine(msg)">
+      {{ msg.senderName?.[0]?.toUpperCase() }}
+    </div>
+
+    <div class="bubble-group">
+      <span class="sender-name" *ngIf="!isMine(msg)">{{ msg.senderName }}</span>
+
+      <!-- Image message -->
+      <ng-container *ngIf="isImage(msg); else textOrFile">
+        <a [href]="msg.fileUrl" target="_blank">
+          <img class="msg-image" [src]="msg.fileUrl" [alt]="msg.content || 'Hình ảnh'">
+        </a>
+      </ng-container>
+
+      <!-- Text / File -->
+      <ng-template #textOrFile>
+        <ng-container *ngIf="msg.type === 'FILE'; else textMsg">
+          <div class="bubble file-bubble">
+            <span class="file-icon">📎</span>
+            <a [href]="msg.fileUrl" target="_blank" class="file-link">{{ msg.content || 'Tải file' }}</a>
+          </div>
+        </ng-container>
+        <ng-template #textMsg>
+          <div class="bubble">{{ msg.content }}</div>
+        </ng-template>
+      </ng-template>
+
+      <div class="msg-meta">
+        <span class="msg-time">{{ formatTime(msg.createdAt) }}</span>
+        <span class="msg-read" *ngIf="isMine(msg)">{{ msg.isRead ? '✓✓' : '✓' }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-messages" *ngIf="messages.length === 0 && !loading">
+    <p>Bắt đầu cuộc trò chuyện! 👋</p>
+  </div>
+</div>

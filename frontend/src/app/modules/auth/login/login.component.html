@@ -1,0 +1,38 @@
+<div class="auth-wrapper">
+  <div class="auth-card fade-in">
+    <div class="auth-brand">
+      <div class="brand-icon">💬</div>
+      <h1>ChatSphere</h1>
+      <p>Đăng nhập để tiếp tục trò chuyện</p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <div class="field">
+        <label>Tên đăng nhập</label>
+        <input class="input" type="text" formControlName="username" placeholder="username" autocomplete="username">
+        <span class="field-error" *ngIf="form.get('username')?.touched && form.get('username')?.invalid">
+          Tối thiểu 3 ký tự
+        </span>
+      </div>
+
+      <div class="field">
+        <label>Mật khẩu</label>
+        <input class="input" type="password" formControlName="password" placeholder="••••••" autocomplete="current-password">
+        <span class="field-error" *ngIf="form.get('password')?.touched && form.get('password')?.invalid">
+          Tối thiểu 6 ký tự
+        </span>
+      </div>
+
+      <div class="error-msg" *ngIf="error">{{ error }}</div>
+
+      <button class="btn btn-primary w-full" type="submit" [disabled]="loading">
+        {{ loading ? 'Đang đăng nhập...' : 'Đăng nhập' }}
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Chưa có tài khoản?
+      <a routerLink="/auth/register">Đăng ký ngay</a>
+    </div>
+  </div>
+</div>

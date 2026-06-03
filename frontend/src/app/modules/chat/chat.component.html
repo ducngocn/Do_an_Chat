@@ -1,0 +1,61 @@
+<div class="chat-layout">
+  <!-- Sidebar -->
+  <app-sidebar
+    [users]="users"
+    [groups]="groups"
+    [me]="me"
+    [activeTarget]="activeTarget"
+    (userSelected)="openUserChat($event)"
+    (groupSelected)="openGroupChat($event)"
+    (logout)="logout()">
+  </app-sidebar>
+
+  <!-- Main area -->
+  <div class="chat-main">
+    <ng-container *ngIf="activeTarget; else noChat">
+      <!-- Header -->
+      <div class="chat-header">
+        <div class="chat-header-info">
+          <div class="avatar">
+            {{ activeTarget.type === 'user'
+               ? activeTarget.user.fullName[0].toUpperCase()
+               : activeTarget.group.groupName[0].toUpperCase() }}
+          </div>
+          <div>
+            <div class="chat-name">
+              {{ activeTarget.type === 'user' ? activeTarget.user.fullName : activeTarget.group.groupName }}
+            </div>
+            <div class="chat-status" *ngIf="activeTarget.type === 'user'">
+              <span class="status-dot" [class.online]="activeTarget.user.online" [class.offline]="!activeTarget.user.online"></span>
+              {{ activeTarget.user.online ? 'Đang hoạt động' : 'Offline' }}
+            </div>
+            <div class="chat-status" *ngIf="activeTarget.type === 'group'">Nhóm chat</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <app-message-list
+        [messages]="messages"
+        [myId]="me.userId"
+        [hasMore]="hasMoreMessages"
+        [loading]="isLoadingHistory"
+        (loadMore)="loadHistory()">
+      </app-message-list>
+
+      <!-- Input -->
+      <app-chat-input
+        (send)="onSendMessage($event)"
+        (typing)="onTyping()">
+      </app-chat-input>
+    </ng-container>
+
+    <ng-template #noChat>
+      <div class="no-chat-placeholder">
+        <div class="placeholder-icon">💬</div>
+        <h2>Chọn một cuộc trò chuyện</h2>
+        <p>Chọn người dùng hoặc nhóm từ sidebar để bắt đầu chat</p>
+      </div>
+    </ng-template>
+  </div>
+</div>

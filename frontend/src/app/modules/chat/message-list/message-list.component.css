@@ -1,0 +1,99 @@
+:host {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.load-more { text-align: center; margin-bottom: 16px; }
+.load-btn   { font-size: 13px; padding: 6px 16px; }
+
+.spinner {
+  width: 24px; height: 24px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 8px auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.message-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 70%;
+}
+.message-wrap.mine   { align-self: flex-end; flex-direction: row-reverse; }
+.message-wrap.theirs { align-self: flex-start; }
+
+.msg-avatar { width: 32px; height: 32px; font-size: 12px; flex-shrink: 0; }
+
+.bubble-group { display: flex; flex-direction: column; max-width: 100%; }
+
+.sender-name {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  margin-bottom: 4px;
+  padding-left: 2px;
+}
+
+.bubble {
+  padding: 10px 14px;
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: break-word;
+  max-width: 100%;
+}
+.mine   .bubble { background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+.theirs .bubble { background: var(--bg-tertiary); color: var(--text-primary); border-bottom-left-radius: 4px; }
+
+.file-bubble {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.file-icon  { font-size: 18px; }
+.file-link  { color: inherit; text-decoration: underline; font-size: 13px; }
+
+.msg-image {
+  max-width: 260px;
+  max-height: 200px;
+  border-radius: 12px;
+  object-fit: cover;
+  cursor: pointer;
+  transition: opacity var(--transition);
+}
+.msg-image:hover { opacity: 0.9; }
+
+.msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 0 2px;
+}
+.mine .msg-meta { justify-content: flex-end; }
+
+.msg-time { font-size: 11px; color: var(--text-secondary); }
+.msg-read { font-size: 11px; color: var(--online); }
+
+.empty-messages {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
