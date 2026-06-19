@@ -1,5 +1,7 @@
+const wsHost = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+
 export const environment = {
   production: false,
   apiUrl: '/api',
-  wsUrl: '/ws'
+  wsUrl: `http://${wsHost}:8080/ws`
 };

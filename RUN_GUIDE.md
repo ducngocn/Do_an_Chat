@@ -31,7 +31,9 @@ Lệnh này chạy giao diện người dùng và cấu hình Proxy để gọi 
 
 ```bash
 cd ~/Do_An_chat/frontend
-npx ng serve --host 0.0.0.0 --proxy-config proxy.conf.json
+npm install
+npm install -D @types/sockjs-client
+npx ng serve --host 0.0.0.0 --disable-host-check --proxy-config proxy.conf.json
 ```
 > **Lưu ý:** Chờ đến khi thấy dòng chữ: `Compiled successfully`.
 
@@ -41,5 +43,15 @@ npx ng serve --host 0.0.0.0 --proxy-config proxy.conf.json
 Sau khi cả 3 bước trên đã sẵn sàng, bạn mở trình duyệt trên máy Windows và truy cập:
 
 - **Giao diện Chat**: [http://192.168.68.154:4200](http://192.168.68.154:4200)
-- **Quản lý MinIO (File)**: [http://192.168.68.154:9001](http://192.168.68.154:9001) (User/Pass: `minioadmin` / `minioadmin`)
+- **Quản lý MinIO (File)**: [http://192.168.68.154:9000](http://192.168.68.154:9000) (User/Pass: `admin` / `admin123`)
 - **API Swagger (Nếu cần)**: [http://192.168.68.154:8080/swagger-ui.html](http://192.168.68.154:8080/swagger-ui.html)
+
+---
+
+### 🌐 Cách máy tính khác trong mạng LAN truy cập vào
+Sau khi hệ thống trên máy `.154` đã chạy thành công, các máy tính/điện thoại khác trong cùng mạng nội bộ (cùng Wi-Fi/LAN) có thể sử dụng hệ thống như sau:
+
+1. **Từ máy khách (ví dụ máy tính khác, điện thoại)**, mở trình duyệt web (Chrome, Safari, Edge...).
+2. Truy cập thẳng vào địa chỉ IP của máy chủ kèm theo cổng `4200`:
+   👉 **`http://192.168.68.154:4200`**
+3. Bạn có thể mở ứng dụng trên nhiều thiết bị khác nhau, tạo nhiều tài khoản và nhắn tin qua lại với nhau một cách hoàn toàn bình thường.

@@ -48,4 +48,16 @@ export class ChatService {
   removeMember(groupId: number, userId: number) {
     return this.http.delete(`${environment.apiUrl}/groups/${groupId}/members/${userId}`);
   }
+
+  sendPrivateMessage(receiverId: number, content: string, type: string, fileUrl?: string) {
+    return this.http.post<Message>(`${environment.apiUrl}/messages/private`, {
+      receiverId, content, type, fileUrl
+    });
+  }
+
+  sendGroupMessage(groupId: number, content: string, type: string, fileUrl?: string) {
+    return this.http.post<Message>(`${environment.apiUrl}/messages/group`, {
+      groupId, content, type, fileUrl
+    });
+  }
 }
