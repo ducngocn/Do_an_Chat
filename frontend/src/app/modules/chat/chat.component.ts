@@ -26,6 +26,7 @@ export class ChatComponent implements OnInit, OnDestroy {
   wsConnected = false;
 
   private subs: Subscription[] = [];
+  private pollTimer: any = null;
 
   constructor(
     private authService: AuthService,
@@ -67,6 +68,13 @@ export class ChatComponent implements OnInit, OnDestroy {
         if (user) user.online = event['online'];
       })
     );
+
+    // Polling: tự động kiểm tra tin nhắn mới mỗi 3 giây
+    // Đảm bảo tin nhắn luôn được cập nhật dù WebSocket có bị đứt
+    this.startPolling();
+
+    // Polling: cập nhật danh sách user online mỗi 10 giây
+    this.startUserPolling();
   }
 
   loadUsers() {
@@ -120,6 +128,23 @@ export class ChatComponent implements OnInit, OnDestroy {
   onSendMessage(payload: { content: string; type: string; fileUrl?: string }) {
     if (!this.activeTarget) return;
 
+    // Optimistic update: hiện tin nhắn ngay trên giao diện
+    const optimisticMsg: Message = {
+      id: Date.now(), // ID tạm thời
+      senderId: this.me.userId,
+      senderName: this.me.fullName,
+      senderAvatar: this.me.avatarUrl,
+      receiverId: this.activeTarget.type === 'user' ? this.activeTarget.user.id : undefined,
+      groupId: this.activeTarget.type === 'group' ? this.activeTarget.group.id : undefined,
+      content: payload.content,
+      type: payload.type as any,
+      fileUrl: payload.fileUrl,
+      isRead: false,
+      createdAt: new Date().toISOString()
+    };
+    this.messages = [...this.messages, optimisticMsg];
+    this.cdr.detectChanges();
+
     if (this.wsConnected) {
       // Gửi qua WebSocket (real-time)
       if (this.activeTarget.type === 'user') {
@@ -128,20 +153,15 @@ export class ChatComponent implements OnInit, OnDestroy {
         this.wsService.sendGroup(this.activeTarget.group.id, payload.content, payload.type, payload.fileUrl);
       }
     } else {
-      // Fallback: WebSocket chưa kết nối -> reload history sau 500ms
+      // Fallback: WebSocket chưa kết nối -> gửi qua HTTP API
       console.warn('[Chat] WebSocket chưa kết nối, dùng fallback HTTP...');
-      // Vẫn thử gửi qua WS (nó sẽ log lỗi ra console)
-      if (this.activeTarget.type === 'user') {
-        this.wsService.sendPrivate(this.activeTarget.user.id, payload.content, payload.type, payload.fileUrl);
-      } else {
-        this.wsService.sendGroup(this.activeTarget.group.id, payload.content, payload.type, payload.fileUrl);
-      }
-      // Reload lịch sử sau 500ms
-      setTimeout(() => {
-        this.messages = [];
-        this.hasMoreMessages = true;
-        this.loadHistory();
-      }, 500);
+      const obs = this.activeTarget.type === 'user'
+        ? this.chatService.sendPrivateMessage(this.activeTarget.user.id, payload.content, payload.type, payload.fileUrl)
+        : this.chatService.sendGroupMessage(this.activeTarget.group.id, payload.content, payload.type, payload.fileUrl);
+
+      obs.subscribe({
+        error: (err: any) => console.error('[Chat] Gửi tin fallback HTTP lỗi:', err)
+      });
     }
   }
 
@@ -164,13 +184,84 @@ export class ChatComponent implements OnInit, OnDestroy {
       (this.activeTarget.type === 'group' && msg.groupId === this.activeTarget.group.id);
 
     if (isForCurrentChat) {
-      // Tránh tin nhắn trùng lặp
-      const exists = this.messages.some(m => m.id === msg.id);
-      if (!exists) {
-        this.messages = [...this.messages, msg];
-        this.cdr.detectChanges(); // Ép Angular cập nhật giao diện ngay lập tức
+      // Nếu là echo tin nhắn của chính mình -> thay thế tin optimistic
+      if (msg.senderId === this.me.userId) {
+        const optIdx = this.messages.findIndex(m =>
+          m.senderId === this.me.userId && m.content === msg.content && m.id !== msg.id
+        );
+        if (optIdx >= 0) {
+          this.messages[optIdx] = msg;
+          this.messages = [...this.messages];
+        } else if (!this.messages.some(m => m.id === msg.id)) {
+          this.messages = [...this.messages, msg];
+        }
+      } else {
+        // Tin nhắn từ người khác -> thêm nếu chưa tồn tại
+        const exists = this.messages.some(m => m.id === msg.id);
+        if (!exists) {
+          this.messages = [...this.messages, msg];
+        }
       }
+      this.cdr.detectChanges();
     }
+  }
+
+  /** Polling: kiểm tra tin nhắn mới mỗi 3 giây */
+  private startPolling() {
+    this.pollTimer = setInterval(() => {
+      if (!this.activeTarget) return;
+
+      // Lấy ID tin nhắn mới nhất hiện có (bỏ qua tin optimistic có ID > 1 tỷ)
+      const realMessages = this.messages.filter(m => m.id < 1_000_000_000_000);
+      const latestId = realMessages.length > 0
+        ? Math.max(...realMessages.map(m => m.id))
+        : 0;
+
+      const obs = this.activeTarget.type === 'user'
+        ? this.chatService.getPrivateHistory(this.activeTarget.user.id)
+        : this.chatService.getGroupHistory(this.activeTarget.group.id);
+
+      obs.subscribe({
+        next: (batch) => {
+          // Chỉ thêm những tin nhắn mới (ID lớn hơn tin cuối cùng)
+          const newMsgs = batch.filter(m =>
+            m.id > latestId && !this.messages.some(existing => existing.id === m.id)
+          );
+          if (newMsgs.length > 0) {
+            // Loại bỏ tin nhắn optimistic đã có bản thật từ server
+            this.messages = this.messages.filter(m => {
+              if (m.id >= 1_000_000_000_000) {
+                // Đây là tin optimistic, kiểm tra xem server đã trả bản thật chưa
+                return !newMsgs.some(nm =>
+                  nm.senderId === m.senderId && nm.content === m.content
+                );
+              }
+              return true;
+            });
+            this.messages = [...this.messages, ...newMsgs];
+            this.cdr.detectChanges();
+            console.log('[Poll] Nhận', newMsgs.length, 'tin nhắn mới');
+          }
+        }
+      });
+    }, 1000);
+  }
+
+  /** Polling: cập nhật trạng thái online mỗi 5 giây */
+  private startUserPolling() {
+    setInterval(() => {
+      this.chatService.getUsers().subscribe({
+        next: (freshUsers) => {
+          freshUsers.forEach(fresh => {
+            const existing = this.users.find(u => u.id === fresh.id);
+            if (existing) {
+              existing.online = fresh.online;
+            }
+          });
+          this.cdr.detectChanges();
+        }
+      });
+    }, 5000);
   }
 
   logout() { this.authService.logout(); }
@@ -178,5 +269,6 @@ export class ChatComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.subs.forEach(s => s.unsubscribe());
     this.wsService.disconnect();
+    if (this.pollTimer) clearInterval(this.pollTimer);
   }
 }
