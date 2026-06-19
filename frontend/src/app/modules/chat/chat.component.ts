@@ -244,10 +244,10 @@ export class ChatComponent implements OnInit, OnDestroy {
           }
         }
       });
-    }, 3000);
+    }, 1000);
   }
 
-  /** Polling: cập nhật trạng thái online mỗi 10 giây */
+  /** Polling: cập nhật trạng thái online mỗi 5 giây */
   private startUserPolling() {
     setInterval(() => {
       this.chatService.getUsers().subscribe({
@@ -261,7 +261,7 @@ export class ChatComponent implements OnInit, OnDestroy {
           this.cdr.detectChanges();
         }
       });
-    }, 10000);
+    }, 5000);
   }
 
   logout() { this.authService.logout(); }
