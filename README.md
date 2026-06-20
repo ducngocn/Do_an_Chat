@@ -13,40 +13,6 @@
 | Maven | 3.9+ | Build backend |
 | Node.js + npm | 18+ | Chạy frontend |
 
----
-
-## Khởi động
-
-### Bước 1: Chạy hạ tầng (Docker)
-```bash
-# Trong thư mục gốc của dự án
-docker-compose up -d
-```
-Đợi ~30 giây để MySQL, Redis, MinIO khởi động.
-
-Kiểm tra:
-- MinIO Console: http://localhost:9001 (user: `minioadmin` / pass: `minioadmin`)
-- MySQL: localhost:3306 (user: `chatsphere_user` / pass: `chatsphere_pass`)
-
-### Bước 2: Chạy Backend (Spring Boot)
-```bash
-cd backend
-mvn spring-boot:run
-```
-Backend sẽ chạy tại: http://localhost:8080
-
-> Schema SQL được tự động chạy khi ứng dụng khởi động lần đầu.
-
-### Bước 3: Chạy Frontend (Angular)
-```bash
-cd frontend
-npm install
-npm start
-```
-Frontend sẽ chạy tại: http://localhost:4200
-
----
-
 ## Cấu trúc thư mục
 
 ```

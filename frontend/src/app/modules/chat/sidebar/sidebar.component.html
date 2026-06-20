@@ -31,13 +31,17 @@
       class="contact-item"
       *ngFor="let user of filteredUsers"
       [class.active]="isActiveUser(user)"
+      [class.unread]="user.hasUnread"
       (click)="userSelected.emit(user)">
       <div class="contact-avatar-wrap">
         <div class="avatar">{{ getInitial(user.fullName) }}</div>
         <span class="status-dot" [class.online]="user.online" [class.offline]="!user.online"></span>
       </div>
       <div class="contact-info">
-        <span class="contact-name">{{ user.fullName }}</span>
+        <div class="contact-name-row">
+          <span class="contact-name" [class.unread-text]="user.hasUnread">{{ user.fullName }}</span>
+          <span class="unread-dot" *ngIf="user.hasUnread"></span>
+        </div>
         <span class="contact-sub">{{ user.online ? 'Đang hoạt động' : 'Offline' }}</span>
       </div>
     </div>

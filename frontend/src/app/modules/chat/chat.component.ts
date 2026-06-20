@@ -79,8 +79,19 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   loadUsers() {
     this.chatService.getUsers().subscribe({
-      next: users => this.users = users,
+      next: users => {
+        this.users = this.sortUsers(users);
+      },
       error: err => console.error('[Chat] Lỗi tải users:', err)
+    });
+  }
+
+  /** Sắp xếp: tin nhắn gần nhất lên đầu */
+  private sortUsers(users: User[]): User[] {
+    return [...users].sort((a, b) => {
+      const aTime = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0;
+      const bTime = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
+      return bTime - aTime; // Mới nhất lên đầu
     });
   }
 
@@ -89,6 +100,11 @@ export class ChatComponent implements OnInit, OnDestroy {
     this.messages = [];
     this.hasMoreMessages = true;
     this.loadHistory();
+    // Đánh dấu đã đọc: xóa in đậm ngay trên UI và gọi API lưu xuống DB
+    if (user.hasUnread) {
+      user.hasUnread = false;
+      this.chatService.markRead(user.id).subscribe();
+    }
     if (this.wsConnected) {
       this.wsService.sendRead(user.id);
     }
@@ -128,7 +144,6 @@ export class ChatComponent implements OnInit, OnDestroy {
   onSendMessage(payload: { content: string; type: string; fileUrl?: string }) {
     if (!this.activeTarget) return;
 
-    // Optimistic update: hiện tin nhắn ngay trên giao diện
     const optimisticMsg: Message = {
       id: Date.now(), // ID tạm thời
       senderId: this.me.userId,
@@ -142,8 +157,9 @@ export class ChatComponent implements OnInit, OnDestroy {
       isRead: false,
       createdAt: new Date().toISOString()
     };
-    this.messages = [...this.messages, optimisticMsg];
-    this.cdr.detectChanges();
+    
+    // Gọi onNewMessage để xử lý thêm vào mảng và đẩy người này lên đầu sidebar
+    this.onNewMessage(optimisticMsg);
 
     if (this.wsConnected) {
       // Gửi qua WebSocket (real-time)
@@ -175,16 +191,15 @@ export class ChatComponent implements OnInit, OnDestroy {
   }
 
   private onNewMessage(msg: Message) {
-    if (!this.activeTarget) return;
-
     const isForCurrentChat =
-      (this.activeTarget.type === 'user' &&
+      this.activeTarget &&
+      ((this.activeTarget.type === 'user' &&
         ((msg.senderId === this.activeTarget.user.id && msg.receiverId === this.me.userId) ||
          (msg.senderId === this.me.userId && msg.receiverId === this.activeTarget.user.id))) ||
-      (this.activeTarget.type === 'group' && msg.groupId === this.activeTarget.group.id);
+      (this.activeTarget.type === 'group' && msg.groupId === this.activeTarget.group.id));
 
+    // 1. Cập nhật giao diện mảng tin nhắn nếu đang mở đoạn chat đó
     if (isForCurrentChat) {
-      // Nếu là echo tin nhắn của chính mình -> thay thế tin optimistic
       if (msg.senderId === this.me.userId) {
         const optIdx = this.messages.findIndex(m =>
           m.senderId === this.me.userId && m.content === msg.content && m.id !== msg.id
@@ -196,12 +211,49 @@ export class ChatComponent implements OnInit, OnDestroy {
           this.messages = [...this.messages, msg];
         }
       } else {
-        // Tin nhắn từ người khác -> thêm nếu chưa tồn tại
         const exists = this.messages.some(m => m.id === msg.id);
         if (!exists) {
           this.messages = [...this.messages, msg];
         }
       }
+    }
+
+    // 2. Cập nhật Sidebar khi có tin nhắn P2P
+    if (!msg.groupId) {
+      const partnerId = Number(msg.senderId) === Number(this.me.userId) ? Number(msg.receiverId) : Number(msg.senderId);
+      if (partnerId) {
+        const partnerIdx = this.users.findIndex(u => Number(u.id) === partnerId);
+        const timestamp = msg.createdAt || new Date().toISOString();
+
+        if (partnerIdx >= 0) {
+          // Xoá khỏi vị trí hiện tại, nhét vào đầu danh sách
+          const partner = { ...this.users[partnerIdx] };
+          partner.lastMessageAt = timestamp;
+          if (Number(msg.senderId) !== Number(this.me.userId) && !isForCurrentChat) {
+            partner.hasUnread = true;
+          }
+          const rest = this.users.filter((_, i) => i !== partnerIdx);
+          this.users = [partner, ...rest];
+          this.cdr.detectChanges();
+        } else {
+          // Partner mới chưa có trong list -> reload từ server rồi nhét vào đầu
+          this.chatService.getUsers().subscribe({
+            next: (freshUsers) => {
+              const newPartner = freshUsers.find(u => Number(u.id) === partnerId);
+              if (newPartner) {
+                newPartner.lastMessageAt = timestamp;
+                if (Number(msg.senderId) !== Number(this.me.userId) && !isForCurrentChat) {
+                  newPartner.hasUnread = true;
+                }
+                // Giữ danh sách hiện tại, chỉ thêm partner mới vào đầu
+                this.users = [newPartner, ...this.users.filter(u => Number(u.id) !== partnerId)];
+              }
+              this.cdr.detectChanges();
+            }
+          });
+        }
+      }
+    } else {
       this.cdr.detectChanges();
     }
   }
@@ -247,21 +299,49 @@ export class ChatComponent implements OnInit, OnDestroy {
     }, 1000);
   }
 
-  /** Polling: cập nhật trạng thái online mỗi 5 giây */
+  /** Polling danh sách: cập nhật online, hasUnread và tự động sort lại nếu có thay đổi */
   private startUserPolling() {
     setInterval(() => {
       this.chatService.getUsers().subscribe({
         next: (freshUsers) => {
+          let changed = false;
           freshUsers.forEach(fresh => {
-            const existing = this.users.find(u => u.id === fresh.id);
+            const existing = this.users.find(u => Number(u.id) === Number(fresh.id));
             if (existing) {
-              existing.online = fresh.online;
+              if (existing.online !== fresh.online) {
+                existing.online = fresh.online;
+                changed = true;
+              }
+              if (existing.hasUnread !== fresh.hasUnread) {
+                existing.hasUnread = fresh.hasUnread;
+                changed = true;
+              }
+              if (existing.lastMessageAt !== fresh.lastMessageAt) {
+                existing.lastMessageAt = fresh.lastMessageAt;
+                changed = true;
+              }
+            } else {
+              // User mới chưa có -> thêm vào danh sách
+              this.users = [...this.users, fresh];
+              changed = true;
             }
           });
-          this.cdr.detectChanges();
+          
+          if (changed) {
+            // Sắp xếp lại dựa trên lastMessageAt mới nhất
+            this.users = this.sortUsers(this.users);
+            this.cdr.detectChanges();
+          }
         }
       });
     }, 5000);
+  }
+
+  /** Lấy timestamp mới nhất trong 2 ISO string */
+  private maxDate(a?: string, b?: string): string | undefined {
+    if (!a) return b;
+    if (!b) return a;
+    return a > b ? a : b;
   }
 
   logout() { this.authService.logout(); }

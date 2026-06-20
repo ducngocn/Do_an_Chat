@@ -8,8 +8,34 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 public interface MessageRepository extends JpaRepository<Message, Long> {
+
+    /** Lấy danh sách sender_id có tin nhắn chưa đọc gửi đến receiverId */
+    @Query("""
+        SELECT DISTINCT m.senderId FROM Message m
+        WHERE m.receiverId = :receiverId
+          AND m.isRead = false
+          AND m.groupId IS NULL
+    """)
+    Set<Long> findUnreadSenderIds(@Param("receiverId") Long receiverId);
+
+    /** Lấy thời gian tin nhắn cuối cùng với từng người dùng (dùng để sắp xếp sidebar) */
+    @Query(value = """
+        SELECT partner_id, MAX(created_at) AS last_message_at
+        FROM (
+            SELECT receiver_id AS partner_id, created_at
+            FROM messages
+            WHERE sender_id = :userId AND group_id IS NULL
+            UNION ALL
+            SELECT sender_id AS partner_id, created_at
+            FROM messages
+            WHERE receiver_id = :userId AND group_id IS NULL
+        ) t
+        GROUP BY partner_id
+    """, nativeQuery = true)
+    List<Object[]> findLastMessageTimePerPartner(@Param("userId") Long userId);
 
     // Cursor-based: lấy tin nhắn P2P trước một messageId nhất định
     @Query("""

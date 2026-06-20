@@ -9,4 +9,6 @@ public class UserResponse {
     private String fullName;
     private String avatarUrl;
     private boolean online;
+    private boolean hasUnread;
+    private String lastMessageAt; // ISO-8601, null nếu chưa có tin nhắn
 }

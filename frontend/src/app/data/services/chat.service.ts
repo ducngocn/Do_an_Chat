@@ -37,6 +37,10 @@ export class ChatService {
     return this.http.get<Group[]>(`${environment.apiUrl}/groups`);
   }
 
+  markRead(partnerId: number) {
+    return this.http.post<void>(`${environment.apiUrl}/messages/${partnerId}/read`, {});
+  }
+
   createGroup(groupName: string) {
     return this.http.post<Group>(`${environment.apiUrl}/groups`, { groupName });
   }
