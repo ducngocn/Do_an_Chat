@@ -23,6 +23,14 @@ export class SidebarComponent {
   searchQuery = '';
   activeTab: 'users' | 'groups' = 'users';
 
+  get hasUnreadUsers(): boolean {
+    return this.users.some(u => u.hasUnread);
+  }
+
+  get hasUnreadGroups(): boolean {
+    return this.groups.some(g => g.hasUnread);
+  }
+
   get filteredUsers() {
     const q = this.searchQuery.toLowerCase();
     return this.users.filter(u =>
