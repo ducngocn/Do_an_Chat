@@ -67,7 +67,10 @@
             <li class="member-item" *ngFor="let m of members">
               <div class="member-avatar">{{ m.fullName?.[0]?.toUpperCase() }}</div>
               <div class="member-info">
-                <span class="member-name">{{ m.fullName }}</span>
+                <span class="member-name" style="display: flex; align-items: center; gap: 4px;">
+                  {{ m.fullName }}
+                  <span class="admin-badge" *ngIf="m.id === group?.adminId" title="Trưởng nhóm">👑 Quản trị viên</span>
+                </span>
                 <span class="member-username">&#64;{{ m.username }}</span>
               </div>
               <button
