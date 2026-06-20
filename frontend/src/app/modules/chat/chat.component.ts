@@ -89,6 +89,11 @@ export class ChatComponent implements OnInit, OnDestroy {
     this.messages = [];
     this.hasMoreMessages = true;
     this.loadHistory();
+    // Đánh dấu đã đọc: xóa in đậm ngay trên UI và gọi API lưu xuống DB
+    if (user.hasUnread) {
+      user.hasUnread = false;
+      this.chatService.markRead(user.id).subscribe();
+    }
     if (this.wsConnected) {
       this.wsService.sendRead(user.id);
     }
@@ -175,16 +180,15 @@ export class ChatComponent implements OnInit, OnDestroy {
   }
 
   private onNewMessage(msg: Message) {
-    if (!this.activeTarget) return;
-
     const isForCurrentChat =
-      (this.activeTarget.type === 'user' &&
+      this.activeTarget &&
+      ((this.activeTarget.type === 'user' &&
         ((msg.senderId === this.activeTarget.user.id && msg.receiverId === this.me.userId) ||
          (msg.senderId === this.me.userId && msg.receiverId === this.activeTarget.user.id))) ||
-      (this.activeTarget.type === 'group' && msg.groupId === this.activeTarget.group.id);
+      (this.activeTarget.type === 'group' && msg.groupId === this.activeTarget.group.id));
 
     if (isForCurrentChat) {
-      // Nếu là echo tin nhắn của chính mình -> thay thế tin optimistic
+      // Tin nhắn cho chat đang mở -> hiển thị ngay
       if (msg.senderId === this.me.userId) {
         const optIdx = this.messages.findIndex(m =>
           m.senderId === this.me.userId && m.content === msg.content && m.id !== msg.id
@@ -196,13 +200,24 @@ export class ChatComponent implements OnInit, OnDestroy {
           this.messages = [...this.messages, msg];
         }
       } else {
-        // Tin nhắn từ người khác -> thêm nếu chưa tồn tại
         const exists = this.messages.some(m => m.id === msg.id);
         if (!exists) {
           this.messages = [...this.messages, msg];
         }
       }
       this.cdr.detectChanges();
+    } else if (msg.senderId !== this.me.userId && !msg.groupId) {
+      // Tin nhắn đến từ người khác, không phải chat đang mở -> đánh dấu unread
+      const sender = this.users.find(u => u.id === msg.senderId);
+      if (sender) {
+        sender.hasUnread = true;
+        // Đẩy sender lên đầu danh sách
+        this.users = [
+          sender,
+          ...this.users.filter(u => u.id !== sender.id)
+        ];
+        this.cdr.detectChanges();
+      }
     }
   }
 
@@ -247,7 +262,7 @@ export class ChatComponent implements OnInit, OnDestroy {
     }, 1000);
   }
 
-  /** Polling: cập nhật trạng thái online mỗi 5 giây */
+  /** Polling: cập nhật trạng thái online và hasUnread mỗi 5 giây */
   private startUserPolling() {
     setInterval(() => {
       this.chatService.getUsers().subscribe({
@@ -256,8 +271,18 @@ export class ChatComponent implements OnInit, OnDestroy {
             const existing = this.users.find(u => u.id === fresh.id);
             if (existing) {
               existing.online = fresh.online;
+              // Chỉ đồng bộ hasUnread từ server nếu user đó chưa được báo trước đó
+              if (fresh.hasUnread && !existing.hasUnread) {
+                existing.hasUnread = true;
+              }
             }
           });
+          // Sắp xếp lại: unread lên đầu, sau đó online
+          this.users = [
+            ...this.users.filter(u => u.hasUnread),
+            ...this.users.filter(u => !u.hasUnread && u.online),
+            ...this.users.filter(u => !u.hasUnread && !u.online)
+          ];
           this.cdr.detectChanges();
         }
       });

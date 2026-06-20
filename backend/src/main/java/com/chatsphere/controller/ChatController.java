@@ -40,4 +40,15 @@ public class ChatController {
         User me = userService.getByUsername(userDetails.getUsername());
         return ResponseEntity.ok(chatService.getGroupHistory(me.getId(), groupId, before));
     }
+
+    /** POST /api/messages/{partnerId}/read — Đánh dấu tất cả tin của partner là đã đọc */
+    @PostMapping("/{partnerId}/read")
+    public ResponseEntity<Void> markRead(
+            @PathVariable Long partnerId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User me = userService.getByUsername(userDetails.getUsername());
+        chatService.markRead(partnerId, me.getId()); // senderId=partner, receiverId=me
+        return ResponseEntity.ok().build();
+    }
 }

@@ -4,6 +4,7 @@ export interface User {
   fullName: string;
   avatarUrl?: string;
   online: boolean;
+  hasUnread?: boolean;
 }
 
 export interface AuthResponse {

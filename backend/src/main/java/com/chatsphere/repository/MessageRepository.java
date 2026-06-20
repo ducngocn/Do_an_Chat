@@ -8,8 +8,18 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 public interface MessageRepository extends JpaRepository<Message, Long> {
+
+    /** Lấy danh sách sender_id có tin nhắn chưa đọc gửi đến receiverId */
+    @Query("""
+        SELECT DISTINCT m.senderId FROM Message m
+        WHERE m.receiverId = :receiverId
+          AND m.isRead = false
+          AND m.groupId IS NULL
+    """)
+    Set<Long> findUnreadSenderIds(@Param("receiverId") Long receiverId);
 
     // Cursor-based: lấy tin nhắn P2P trước một messageId nhất định
     @Query("""
