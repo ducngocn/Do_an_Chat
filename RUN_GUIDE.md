@@ -4,8 +4,9 @@ Dưới đây là các bước để khởi động toàn bộ hệ thống sau 
 
 ---
 
-### 1. Khởi động Hạ tầng (Docker)
-Lệnh này bật các dịch vụ nền: Database (MySQL), Cache (Redis) và Object Storage (MinIO).
+### 1. Khởi động Hạ tầng Cache & Storage (Docker)
+Lệnh này bật các dịch vụ nền: Cache (Redis) và Object Storage (MinIO) trên máy `154`.
+*(Lưu ý: Database chính PostgreSQL và giao diện pgAdmin4 đang được chạy độc lập trên máy chủ `150` nên không cần bật ở đây).*
 
 ```bash
 cd ~/Do_An_chat
@@ -43,6 +44,7 @@ npx ng serve --host 0.0.0.0 --disable-host-check --proxy-config proxy.conf.json
 Sau khi cả 3 bước trên đã sẵn sàng, bạn mở trình duyệt trên máy Windows và truy cập:
 
 - **Giao diện Chat**: [http://192.168.68.154:4200](http://192.168.68.154:4200)
+- **Quản lý Database (pgAdmin4)**: [http://192.168.68.150:8080](http://192.168.68.150:8080) (User/Pass: `admin@chatsphere.com` / `admin`)
 - **Quản lý MinIO (File)**: [http://192.168.68.154:9000](http://192.168.68.154:9000) (User/Pass: `admin` / `admin123`)
 - **API Swagger (Nếu cần)**: [http://192.168.68.154:8080/swagger-ui.html](http://192.168.68.154:8080/swagger-ui.html)
 
