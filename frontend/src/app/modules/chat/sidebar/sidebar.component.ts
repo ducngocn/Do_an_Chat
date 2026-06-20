@@ -17,6 +17,8 @@ export class SidebarComponent {
   @Output() userSelected  = new EventEmitter<User>();
   @Output() groupSelected = new EventEmitter<Group>();
   @Output() logout        = new EventEmitter<void>();
+  @Output() createGroup   = new EventEmitter<void>();
+  @Output() manageGroup   = new EventEmitter<Group>();
 
   searchQuery = '';
   activeTab: 'users' | 'groups' = 'users';

@@ -50,4 +50,9 @@ public class GroupController {
         groupService.removeMember(groupId, userId, me.getId());
         return ResponseEntity.ok(Map.of("message", "Đã xóa thành viên"));
     }
+
+    @GetMapping("/{groupId}/members")
+    public ResponseEntity<List<?>> getMembers(@PathVariable Long groupId) {
+        return ResponseEntity.ok(groupService.getGroupMembers(groupId));
+    }
 }

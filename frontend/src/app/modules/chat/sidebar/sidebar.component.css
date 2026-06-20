@@ -131,3 +131,34 @@
   70%  { box-shadow: 0 0 0 5px rgba(0, 132, 255, 0);   }
   100% { box-shadow: 0 0 0 0   rgba(0, 132, 255, 0);   }
 }
+
+.btn-create-group {
+  margin-left: 6px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  font-size: 16px;
+  line-height: 18px;
+  cursor: pointer;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.btn-group-action {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 15px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.contact-item:hover .btn-group-action {
+  opacity: 1;
+}

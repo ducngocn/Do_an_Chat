@@ -26,4 +26,6 @@ export interface Group {
   id: number;
   groupName: string;
   adminId: number;
+  lastMessageAt?: string;
+  hasUnread?: boolean;
 }

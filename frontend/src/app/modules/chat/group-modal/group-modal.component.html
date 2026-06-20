@@ -1,0 +1,118 @@
+<div class="modal-backdrop" *ngIf="isOpen" (click)="onBackdropClick($event)">
+  <div class="modal-box">
+
+    <!-- ===== CREATE GROUP ===== -->
+    <ng-container *ngIf="mode === 'create'">
+      <div class="modal-header">
+        <span class="modal-title">✨ Tạo nhóm mới</span>
+        <button class="modal-close" (click)="close()">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label">Tên nhóm</label>
+        <input
+          class="modal-input"
+          placeholder="Nhập tên nhóm..."
+          [(ngModel)]="newGroupName"
+          (keyup.enter)="submitCreate()"
+          autofocus>
+
+        <label class="field-label" style="margin-top: 16px;">Chọn thành viên ban đầu (Tùy chọn)</label>
+        <div class="user-picker-list" style="max-height: 200px; overflow-y: auto;">
+          <div
+            class="user-picker-item"
+            *ngFor="let u of allUsers"
+            [hidden]="u.id === myId"
+            [class.selected]="selectedUserIds.has(u.id)"
+            (click)="toggleSelection(u.id)">
+            <div class="member-avatar">{{ u.fullName?.[0]?.toUpperCase() }}</div>
+            <div class="member-info">
+              <span class="member-name">{{ u.fullName }}</span>
+              <span class="member-username">&#64;{{ u.username }}</span>
+            </div>
+            <span class="check-icon" *ngIf="selectedUserIds.has(u.id)">✓</span>
+          </div>
+          <div *ngIf="allUsers.length <= 1" class="empty-members">
+            Chưa có người dùng nào khác để thêm!
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="close()">Hủy</button>
+        <button class="btn-submit" (click)="submitCreate()" [disabled]="!newGroupName.trim()">Tạo nhóm</button>
+      </div>
+    </ng-container>
+
+    <!-- ===== MANAGE GROUP ===== -->
+    <ng-container *ngIf="mode === 'manage' && group">
+      <div class="modal-header">
+        <span class="modal-title">⚙ {{ group.groupName }}</span>
+        <button class="modal-close" (click)="close()">✕</button>
+      </div>
+
+      <!-- Tab bar -->
+      <div class="modal-tabs">
+        <button class="modal-tab" [class.active]="activeTab === 'members'" (click)="activeTab = 'members'">
+          👥 Thành viên ({{ members.length }})
+        </button>
+        <button class="modal-tab" [class.active]="activeTab === 'add'" (click)="activeTab = 'add'">
+          ➕ Thêm người
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Members list -->
+        <ng-container *ngIf="activeTab === 'members'">
+          <div *ngIf="loadingMembers" class="modal-loading">Đang tải...</div>
+          <ul class="member-list" *ngIf="!loadingMembers">
+            <li class="member-item" *ngFor="let m of members">
+              <div class="member-avatar">{{ m.fullName?.[0]?.toUpperCase() }}</div>
+              <div class="member-info">
+                <span class="member-name">{{ m.fullName }}</span>
+                <span class="member-username">&#64;{{ m.username }}</span>
+              </div>
+              <button
+                class="btn-remove"
+                *ngIf="m.id !== myId"
+                (click)="removeMember(m.id)"
+                title="Xóa khỏi nhóm">🗑</button>
+            </li>
+            <li *ngIf="members.length === 0" class="empty-members">Chưa có thành viên nào</li>
+          </ul>
+        </ng-container>
+
+        <!-- Add member -->
+        <ng-container *ngIf="activeTab === 'add'">
+          <label class="field-label">Chọn người dùng để thêm</label>
+          <div class="user-picker-list">
+            <div
+              class="user-picker-item"
+              *ngFor="let u of availableToAdd"
+              [class.selected]="selectedUserIds.has(u.id)"
+              (click)="toggleSelection(u.id)">
+              <div class="member-avatar">{{ u.fullName?.[0]?.toUpperCase() }}</div>
+              <div class="member-info">
+                <span class="member-name">{{ u.fullName }}</span>
+                <span class="member-username">&#64;{{ u.username }}</span>
+              </div>
+              <span class="check-icon" *ngIf="selectedUserIds.has(u.id)">✓</span>
+            </div>
+            <div *ngIf="availableToAdd.length === 0" class="empty-members">
+              Tất cả người dùng đã là thành viên rồi!
+            </div>
+          </div>
+        </ng-container>
+      </div>
+
+      <div class="modal-footer" *ngIf="activeTab === 'add'">
+        <button class="btn-cancel" (click)="close()">Đóng</button>
+        <button class="btn-submit" (click)="submitAddMember()" [disabled]="selectedUserIds.size === 0">
+          Thêm {{ selectedUserIds.size > 0 ? selectedUserIds.size + ' người' : 'vào nhóm' }}
+        </button>
+      </div>
+      <div class="modal-footer" *ngIf="activeTab === 'members'">
+        <button class="btn-cancel" (click)="close()">Đóng</button>
+      </div>
+    </ng-container>
+
+  </div>
+</div>

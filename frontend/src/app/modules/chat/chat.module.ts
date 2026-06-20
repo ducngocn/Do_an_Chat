@@ -6,6 +6,7 @@ import { ChatComponent } from './chat.component';
 import { SidebarComponent } from './sidebar/sidebar.component';
 import { MessageListComponent } from './message-list/message-list.component';
 import { ChatInputComponent } from './chat-input/chat-input.component';
+import { GroupModalComponent } from './group-modal/group-modal.component';
 import { AuthGuard } from '../../core/auth.guard';
 
 @NgModule({
@@ -13,7 +14,8 @@ import { AuthGuard } from '../../core/auth.guard';
     ChatComponent,
     SidebarComponent,
     MessageListComponent,
-    ChatInputComponent
+    ChatInputComponent,
+    GroupModalComponent
   ],
   imports: [
     CommonModule,
