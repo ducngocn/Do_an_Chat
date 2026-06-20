@@ -55,3 +55,13 @@
 .placeholder-icon { font-size: 64px; margin-bottom: 20px; opacity: 0.5; }
 .no-chat-placeholder h2 { font-size: 20px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
 .no-chat-placeholder p  { font-size: 14px; }
+
+.chat-locked {
+  padding: 16px;
+  text-align: center;
+  background: var(--bg-secondary);
+  color: var(--danger, #ff4d4f);
+  font-size: 14px;
+  font-weight: 500;
+  border-top: 1px solid var(--border);
+}

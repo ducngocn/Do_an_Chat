@@ -1,5 +1,5 @@
 package com.chatsphere.model;
 
 public enum MessageType {
-    TEXT, IMAGE, FILE
+    TEXT, IMAGE, FILE, SYSTEM
 }

@@ -25,8 +25,14 @@ public class GroupMember {
     @JoinColumn(name = "user_id")
     private User user;
 
+    @Column(name = "status", length = 20)
+    private String status = "ACTIVE";
+
     @PrePersist
     void prePersist() {
         this.joinedAt = LocalDateTime.now();
+        if (this.status == null) {
+            this.status = "ACTIVE";
+        }
     }
 }

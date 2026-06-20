@@ -1,4 +1,4 @@
-export type MessageType = 'TEXT' | 'IMAGE' | 'FILE';
+export type MessageType = 'TEXT' | 'IMAGE' | 'FILE' | 'SYSTEM';
 
 export interface Message {
   id: number;

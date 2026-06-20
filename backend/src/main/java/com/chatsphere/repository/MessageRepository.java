@@ -89,4 +89,13 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.transaction.annotation.Transactional
     void markAsRead(@Param("senderId") Long senderId, @Param("receiverId") Long receiverId);
+
+    // Lấy thời điểm bị xóa
+    @Query("""
+        SELECT MAX(m.createdAt) FROM Message m
+        WHERE m.groupId = :groupId
+          AND m.type = 'SYSTEM'
+          AND m.content LIKE %:searchString%
+    """)
+    LocalDateTime findRemovalTimestamp(@Param("groupId") Long groupId, @Param("searchString") String searchString);
 }

@@ -23,6 +23,7 @@ export class ChatComponent implements OnInit, OnDestroy {
   messages: Message[] = [];
   activeTarget: ChatTarget | null = null;
   isLoadingHistory = false;
+  isRemovedFromCurrentGroup = false;
   hasMoreMessages = true;
   wsConnected = false;
 
@@ -122,6 +123,7 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   openUserChat(user: User) {
     this.activeTarget = { type: 'user', user };
+    this.isRemovedFromCurrentGroup = false;
     this.messages = [];
     this.hasMoreMessages = true;
     this.loadHistory();
@@ -137,6 +139,7 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   openGroupChat(group: Group) {
     this.activeTarget = { type: 'group', group };
+    this.isRemovedFromCurrentGroup = false;
     this.messages = [];
     this.hasMoreMessages = true;
     if (group.hasUnread) {
@@ -159,6 +162,21 @@ export class ChatComponent implements OnInit, OnDestroy {
     obs.subscribe({
       next: (batch) => {
         if (batch.length < 20) this.hasMoreMessages = false;
+        
+        batch.forEach(m => {
+          if (m.type === 'SYSTEM') {
+            try {
+              const sysData = JSON.parse(m.content || '');
+              if (sysData.action === 'REMOVE' && sysData.targetId === this.me?.userId) {
+                if (this.activeTarget?.type === 'group' && this.activeTarget.group.id === m.groupId) {
+                  this.isRemovedFromCurrentGroup = true;
+                }
+              }
+              m.content = sysData.text;
+            } catch (e) { }
+          }
+        });
+
         this.messages = [...batch, ...this.messages];
         this.isLoadingHistory = false;
       },
@@ -219,6 +237,22 @@ export class ChatComponent implements OnInit, OnDestroy {
   }
 
   private onNewMessage(msg: Message) {
+    if (msg.type === 'SYSTEM') {
+      try {
+        const sysData = JSON.parse(msg.content || '');
+        if (sysData.action === 'REMOVE' && sysData.targetId === this.me.userId) {
+          // Không xóa khỏi sidebar nữa (commented out)
+          // this.groups = this.groups.filter(g => g.id !== msg.groupId);
+          if (this.activeTarget?.type === 'group' && this.activeTarget.group.id === msg.groupId) {
+            this.isRemovedFromCurrentGroup = true;
+          }
+        }
+        msg.content = sysData.text;
+      } catch (e) {
+        // Không phải dạng JSON thì giữ nguyên msg.content
+      }
+    }
+
     const isForCurrentChat =
       this.activeTarget &&
       ((this.activeTarget.type === 'user' &&
@@ -228,6 +262,11 @@ export class ChatComponent implements OnInit, OnDestroy {
 
     // 1. Cập nhật giao diện mảng tin nhắn nếu đang mở đoạn chat đó
     if (isForCurrentChat) {
+      // Nếu đã bị xóa khỏi nhóm hiện tại, KHÔNG append thêm tin nhắn nào gửi sau đó
+      if (this.activeTarget?.type === 'group' && this.isRemovedFromCurrentGroup && msg.type !== 'SYSTEM') {
+        return;
+      }
+
       if (msg.senderId === this.me.userId) {
         const optIdx = this.messages.findIndex(m =>
           m.senderId === this.me.userId && m.content === msg.content && m.id !== msg.id
