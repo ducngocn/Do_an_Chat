@@ -5,11 +5,13 @@
     [groups]="groups"
     [me]="me"
     [activeTarget]="activeTarget"
+    [hiddenGroupIds]="hiddenGroupIds"
     (userSelected)="openUserChat($event)"
     (groupSelected)="openGroupChat($event)"
     (logout)="logout()"
     (createGroup)="onCreateGroup()"
-    (manageGroup)="onManageGroup($event)">
+    (manageGroup)="onManageGroup($event)"
+    (hideGroup)="onHideGroup($event)">
   </app-sidebar>
 
   <!-- Main area -->
