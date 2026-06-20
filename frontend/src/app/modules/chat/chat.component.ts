@@ -210,13 +210,31 @@ export class ChatComponent implements OnInit, OnDestroy {
       // Tin nhắn đến từ người khác, không phải chat đang mở -> đánh dấu unread
       const sender = this.users.find(u => u.id === msg.senderId);
       if (sender) {
+        // User đã có trong danh sách -> đánh dấu in đậm và đẩy lên đầu
         sender.hasUnread = true;
-        // Đẩy sender lên đầu danh sách
-        this.users = [
-          sender,
-          ...this.users.filter(u => u.id !== sender.id)
-        ];
+        this.users = [sender, ...this.users.filter(u => u.id !== sender.id)];
         this.cdr.detectChanges();
+      } else {
+        // User mới chưa có trong danh sách -> reload toàn bộ danh sách từ server
+        this.chatService.getUsers().subscribe({
+          next: (freshUsers) => {
+            // Cập nhật lại toàn bộ danh sách, giữ nguyên hasUnread của các user cũ
+            const merged = freshUsers.map(fresh => {
+              const existing = this.users.find(u => u.id === fresh.id);
+              return existing ? { ...fresh, hasUnread: existing.hasUnread } : fresh;
+            });
+            // Đánh dấu hasUnread cho sender mới
+            const newSender = merged.find(u => u.id === msg.senderId);
+            if (newSender) newSender.hasUnread = true;
+            // Sắp xếp: unread lên đầu
+            this.users = [
+              ...merged.filter(u => u.hasUnread),
+              ...merged.filter(u => !u.hasUnread && u.online),
+              ...merged.filter(u => !u.hasUnread && !u.online)
+            ];
+            this.cdr.detectChanges();
+          }
+        });
       }
     }
   }
@@ -267,6 +285,7 @@ export class ChatComponent implements OnInit, OnDestroy {
     setInterval(() => {
       this.chatService.getUsers().subscribe({
         next: (freshUsers) => {
+          // Cập nhật user đã có trong danh sách
           freshUsers.forEach(fresh => {
             const existing = this.users.find(u => u.id === fresh.id);
             if (existing) {
@@ -277,6 +296,13 @@ export class ChatComponent implements OnInit, OnDestroy {
               }
             }
           });
+          // Thêm các user mới chưa có trong danh sách (ví dụ: user mới đăng ký)
+          const newUsers = freshUsers.filter(
+            fresh => !this.users.some(u => u.id === fresh.id)
+          );
+          if (newUsers.length > 0) {
+            this.users = [...this.users, ...newUsers];
+          }
           // Sắp xếp lại: unread lên đầu, sau đó online
           this.users = [
             ...this.users.filter(u => u.hasUnread),
