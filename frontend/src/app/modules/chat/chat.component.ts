@@ -260,8 +260,9 @@ export class ChatComponent implements OnInit, OnDestroy {
       try {
         const sysData = JSON.parse(msg.content || '');
         if (sysData.action === 'REMOVE' && sysData.targetId === this.me.userId) {
-          // Không xóa khỏi sidebar nữa (commented out)
-          // this.groups = this.groups.filter(g => g.id !== msg.groupId);
+          // Hủy đăng ký WebSocket để không nhận thông báo (dấu chấm xanh) nữa
+          this.wsService.unsubscribeFromGroup(msg.groupId!);
+          
           if (this.activeTarget?.type === 'group' && this.activeTarget.group.id === msg.groupId) {
             this.isRemovedFromCurrentGroup = true;
           }

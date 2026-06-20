@@ -112,6 +112,14 @@ export class WebSocketService implements OnDestroy {
     this.groupSubs.set(groupId, sub);
   }
 
+  unsubscribeFromGroup(groupId: number) {
+    if (this.groupSubs.has(groupId)) {
+      this.groupSubs.get(groupId)?.unsubscribe();
+      this.groupSubs.delete(groupId);
+      console.log('[WS] Đã hủy đăng ký nhóm', groupId);
+    }
+  }
+
   sendPrivate(receiverId: number, content: string, type = 'TEXT', fileUrl?: string) {
     if (!this.connected$.value) {
       console.error('[WS] Không thể gửi tin - chưa kết nối WebSocket!');
