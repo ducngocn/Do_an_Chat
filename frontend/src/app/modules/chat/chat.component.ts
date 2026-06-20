@@ -6,6 +6,7 @@ import { ChatService } from '../../data/services/chat.service';
 import { User, AuthResponse } from '../../data/models/user.model';
 import { Message } from '../../data/models/message.model';
 import { Group } from '../../data/models/message.model';
+import { ModalMode } from './group-modal/group-modal.component';
 
 export type ChatTarget = { type: 'user'; user: User } | { type: 'group'; group: Group };
 
@@ -24,6 +25,10 @@ export class ChatComponent implements OnInit, OnDestroy {
   isLoadingHistory = false;
   hasMoreMessages = true;
   wsConnected = false;
+
+  // Modal state
+  modalMode: ModalMode = null;
+  modalGroup: Group | null = null;
 
   private subs: Subscription[] = [];
   private pollTimer: any = null;
@@ -52,7 +57,7 @@ export class ChatComponent implements OnInit, OnDestroy {
     // Tải danh sách users và groups
     this.loadUsers();
     this.chatService.getMyGroups().subscribe({
-      next: g => this.groups = g,
+      next: g => this.groups = this.sortGroups(g),
       error: err => console.error('[Chat] Lỗi tải groups:', err)
     });
 
@@ -95,6 +100,14 @@ export class ChatComponent implements OnInit, OnDestroy {
     });
   }
 
+  private sortGroups(groups: Group[]): Group[] {
+    return [...groups].sort((a, b) => {
+      const aTime = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0;
+      const bTime = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
+      return bTime - aTime; // Mới nhất lên đầu
+    });
+  }
+
   openUserChat(user: User) {
     this.activeTarget = { type: 'user', user };
     this.messages = [];
@@ -114,6 +127,9 @@ export class ChatComponent implements OnInit, OnDestroy {
     this.activeTarget = { type: 'group', group };
     this.messages = [];
     this.hasMoreMessages = true;
+    if (group.hasUnread) {
+      group.hasUnread = false;
+    }
     this.wsService.subscribeToGroup(group.id);
     this.loadHistory();
   }
@@ -254,7 +270,35 @@ export class ChatComponent implements OnInit, OnDestroy {
         }
       }
     } else {
-      this.cdr.detectChanges();
+      // 3. Cập nhật Sidebar khi có tin nhắn Group
+      const groupIdx = this.groups.findIndex(g => Number(g.id) === Number(msg.groupId));
+      const timestamp = msg.createdAt || new Date().toISOString();
+
+      if (groupIdx >= 0) {
+        const group = { ...this.groups[groupIdx] };
+        group.lastMessageAt = timestamp;
+        if (Number(msg.senderId) !== Number(this.me.userId) && !isForCurrentChat) {
+          group.hasUnread = true;
+        }
+        const rest = this.groups.filter((_, i) => i !== groupIdx);
+        this.groups = [group, ...rest];
+        this.cdr.detectChanges();
+      } else {
+        // Group mới chưa có trong list -> reload từ server
+        this.chatService.getMyGroups().subscribe({
+          next: (freshGroups) => {
+            const newGroup = freshGroups.find(g => Number(g.id) === Number(msg.groupId));
+            if (newGroup) {
+              newGroup.lastMessageAt = timestamp;
+              if (Number(msg.senderId) !== Number(this.me.userId) && !isForCurrentChat) {
+                newGroup.hasUnread = true;
+              }
+              this.groups = [newGroup, ...this.groups.filter(g => Number(g.id) !== Number(msg.groupId))];
+            }
+            this.cdr.detectChanges();
+          }
+        });
+      }
     }
   }
 
@@ -342,6 +386,26 @@ export class ChatComponent implements OnInit, OnDestroy {
     if (!a) return b;
     if (!b) return a;
     return a > b ? a : b;
+  }
+
+  // ===== Group Modal handlers =====
+  onCreateGroup() {
+    this.modalMode = 'create';
+    this.modalGroup = null;
+  }
+
+  onManageGroup(group: Group) {
+    this.modalMode = 'manage';
+    this.modalGroup = group;
+  }
+
+  onModalClosed() {
+    this.modalMode = null;
+    this.modalGroup = null;
+  }
+
+  onGroupCreated(newGroup: Group) {
+    this.groups = [newGroup, ...this.groups];
   }
 
   logout() { this.authService.logout(); }

@@ -7,7 +7,9 @@
     [activeTarget]="activeTarget"
     (userSelected)="openUserChat($event)"
     (groupSelected)="openGroupChat($event)"
-    (logout)="logout()">
+    (logout)="logout()"
+    (createGroup)="onCreateGroup()"
+    (manageGroup)="onManageGroup($event)">
   </app-sidebar>
 
   <!-- Main area -->
@@ -59,3 +61,15 @@
     </ng-template>
   </div>
 </div>
+
+<!-- Group Management Modal -->
+<app-group-modal
+  [mode]="modalMode"
+  [group]="modalGroup"
+  [allUsers]="users"
+  [myId]="me?.userId"
+  (closed)="onModalClosed()"
+  (groupCreated)="onGroupCreated($event)"
+  (memberAdded)="onModalClosed()"
+  (memberRemoved)="onModalClosed()">
+</app-group-modal>

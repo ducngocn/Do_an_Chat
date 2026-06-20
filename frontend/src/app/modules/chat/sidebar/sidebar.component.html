@@ -50,17 +50,22 @@
 
   <!-- Group List -->
   <div class="contact-list" *ngIf="activeTab === 'groups'">
-    <div class="section-label">Nhóm của bạn</div>
+    <div class="section-label">Nhóm của bạn <button class="btn-create-group" (click)="createGroup.emit()" title="Tạo nhóm mới">+</button></div>
     <div
       class="contact-item"
       *ngFor="let group of filteredGroups"
       [class.active]="isActiveGroup(group)"
+      [class.unread]="group.hasUnread"
       (click)="groupSelected.emit(group)">
       <div class="avatar group-avatar">👥</div>
       <div class="contact-info">
-        <span class="contact-name">{{ group.groupName }}</span>
+        <div class="contact-name-row">
+          <span class="contact-name" [class.unread-text]="group.hasUnread">{{ group.groupName }}</span>
+          <span class="unread-dot" *ngIf="group.hasUnread"></span>
+        </div>
         <span class="contact-sub">Nhóm chat</span>
       </div>
+      <button class="btn-group-action" (click)="$event.stopPropagation(); manageGroup.emit(group)" title="Quản lý nhóm">⚙</button>
     </div>
     <div class="empty-state" *ngIf="filteredGroups.length === 0">Chưa có nhóm nào</div>
   </div>

@@ -1,5 +1,6 @@
 package com.chatsphere.service;
 
+import com.chatsphere.dto.MemberResponse;
 import com.chatsphere.model.*;
 import com.chatsphere.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -7,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -55,5 +57,14 @@ public class GroupService {
 
     public List<ChatGroup> getGroupsForUser(Long userId) {
         return groupRepository.findGroupsByUserId(userId);
+    }
+
+    public List<MemberResponse> getGroupMembers(Long groupId) {
+        return groupMemberRepository.findByIdGroupId(groupId).stream()
+                .map(m -> {
+                    User u = m.getUser();
+                    return new MemberResponse(u.getId(), u.getUsername(), u.getFullName(), u.getAvatarUrl());
+                })
+                .collect(Collectors.toList());
     }
 }
