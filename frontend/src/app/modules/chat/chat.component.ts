@@ -51,13 +51,19 @@ export class ChatComponent implements OnInit, OnDestroy {
       this.wsService.connected$.subscribe(status => {
         this.wsConnected = status;
         console.log('[Chat] WebSocket connected:', status);
+        if (status) {
+          this.subscribeToAllGroups();
+        }
       })
     );
 
     // Tải danh sách users và groups
     this.loadUsers();
     this.chatService.getMyGroups().subscribe({
-      next: g => this.groups = this.sortGroups(g),
+      next: g => {
+        this.groups = this.sortGroups(g);
+        this.subscribeToAllGroups();
+      },
       error: err => console.error('[Chat] Lỗi tải groups:', err)
     });
 
@@ -80,6 +86,12 @@ export class ChatComponent implements OnInit, OnDestroy {
 
     // Polling: cập nhật danh sách user online mỗi 10 giây
     this.startUserPolling();
+  }
+
+  private subscribeToAllGroups() {
+    if (this.wsConnected && this.groups && this.groups.length > 0) {
+      this.groups.forEach(g => this.wsService.subscribeToGroup(g.id));
+    }
   }
 
   loadUsers() {
@@ -406,6 +418,9 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   onGroupCreated(newGroup: Group) {
     this.groups = [newGroup, ...this.groups];
+    if (this.wsConnected) {
+      this.wsService.subscribeToGroup(newGroup.id);
+    }
   }
 
   logout() { this.authService.logout(); }

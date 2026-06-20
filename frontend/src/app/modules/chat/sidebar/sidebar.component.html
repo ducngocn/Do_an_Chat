@@ -18,9 +18,11 @@
   <div class="sidebar-tabs">
     <button class="tab-btn" [class.active]="activeTab === 'users'" (click)="activeTab = 'users'">
       Tin nhắn
+      <span class="unread-dot-tab" *ngIf="hasUnreadUsers"></span>
     </button>
     <button class="tab-btn" [class.active]="activeTab === 'groups'" (click)="activeTab = 'groups'">
       Nhóm
+      <span class="unread-dot-tab" *ngIf="hasUnreadGroups"></span>
     </button>
   </div>
 
