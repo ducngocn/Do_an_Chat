@@ -47,9 +47,15 @@
 
       <!-- Input -->
       <app-chat-input
+        *ngIf="!isRemovedFromCurrentGroup"
         (send)="onSendMessage($event)"
         (typing)="onTyping()">
       </app-chat-input>
+
+      <!-- Bị khóa -->
+      <div class="chat-locked" *ngIf="isRemovedFromCurrentGroup">
+        Bạn đã bị xóa khỏi nhóm này và không thể gửi tin nhắn.
+      </div>
     </ng-container>
 
     <ng-template #noChat>

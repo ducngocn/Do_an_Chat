@@ -97,3 +97,13 @@
   color: var(--text-secondary);
   font-size: 14px;
 }
+
+.system-message {
+  align-self: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  margin: 16px 0;
+  max-width: 80%;
+  text-align: center;
+}

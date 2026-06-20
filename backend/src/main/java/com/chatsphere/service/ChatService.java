@@ -23,6 +23,13 @@ public class ChatService {
 
     /** Lưu tin nhắn P2P hoặc nhóm và trả về response đầy đủ */
     public MessageResponse saveMessage(Long senderId, MessagePayload payload) {
+        if (payload.getGroupId() != null && payload.getType() != com.chatsphere.model.MessageType.SYSTEM) {
+            GroupMember member = groupMemberRepository.findByIdGroupIdAndIdUserId(payload.getGroupId(), senderId)
+                    .orElseThrow(() -> new RuntimeException("Bạn không phải thành viên nhóm này"));
+            if ("REMOVED".equals(member.getStatus())) {
+                throw new RuntimeException("Bạn đã bị xóa khỏi nhóm, không thể gửi tin nhắn");
+            }
+        }
         Message msg = Message.builder()
                 .senderId(senderId)
                 .receiverId(payload.getReceiverId())
@@ -66,8 +73,28 @@ public class ChatService {
             messages = messageRepository.findGroupHistory(groupId, joinedAt, beforeId, page);
         }
 
-        Collections.reverse(messages);
-        return messages.stream().map(m -> toResponse(m, userId)).collect(Collectors.toList());
+        LocalDateTime removedAt = null;
+        if ("REMOVED".equals(member.getStatus())) {
+            removedAt = messageRepository.findRemovalTimestamp(groupId, "\"targetId\":" + userId);
+        }
+        final LocalDateTime finalRemovedAt = removedAt;
+
+        List<MessageResponse> filtered = messages.stream()
+                .filter(m -> {
+                    // Loại bỏ tin nhắn gửi trước khi tham gia
+                    if (m.getCreatedAt().isBefore(joinedAt)) return false;
+
+                    // Loại bỏ tin nhắn gửi SAU KHI bị xóa (tin nhắn báo Xóa là mốc cuối cùng)
+                    if (finalRemovedAt != null && m.getCreatedAt().isAfter(finalRemovedAt)) {
+                        return false;
+                    }
+                    return true;
+                })
+                .map(m -> toResponse(m, userId))
+                .collect(Collectors.toList());
+
+        Collections.reverse(filtered);
+        return filtered;
     }
 
     /** Đánh dấu đã đọc */
