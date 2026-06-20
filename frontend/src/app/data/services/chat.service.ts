@@ -34,7 +34,7 @@ export class ChatService {
   }
 
   getMyGroups() {
-    return this.http.get<Group[]>(`${environment.apiUrl}/groups`);
+    return this.http.get<Group[]>(`${environment.apiUrl}/groups?t=${new Date().getTime()}`);
   }
 
   getGroupMembers(groupId: number) {

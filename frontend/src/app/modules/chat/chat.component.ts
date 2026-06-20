@@ -33,6 +33,8 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   private subs: Subscription[] = [];
   private pollTimer: any = null;
+  private groupPollTimer: any = null;
+  private knownGroupIds = new Set<number>();
 
   constructor(
     private authService: AuthService,
@@ -63,6 +65,7 @@ export class ChatComponent implements OnInit, OnDestroy {
     this.chatService.getMyGroups().subscribe({
       next: g => {
         this.groups = this.sortGroups(g);
+        this.groups.forEach(gr => this.knownGroupIds.add(Number(gr.id)));
         this.subscribeToAllGroups();
       },
       error: err => console.error('[Chat] Lỗi tải groups:', err)
@@ -87,6 +90,9 @@ export class ChatComponent implements OnInit, OnDestroy {
 
     // Polling: cập nhật danh sách user online mỗi 10 giây
     this.startUserPolling();
+
+    // Polling: kiểm tra nhóm mới mỗi 5 giây (đảm bảo nhóm mới luôn xuất hiện)
+    this.startGroupPolling();
   }
 
   private subscribeToAllGroups() {
@@ -171,6 +177,10 @@ export class ChatComponent implements OnInit, OnDestroy {
                 if (this.activeTarget?.type === 'group' && this.activeTarget.group.id === m.groupId) {
                   this.isRemovedFromCurrentGroup = true;
                 }
+              } else if (sysData.action === 'ADD' && sysData.targetId === this.me?.userId) {
+                if (this.activeTarget?.type === 'group' && this.activeTarget.group.id === m.groupId) {
+                  this.isRemovedFromCurrentGroup = false;
+                }
               }
               m.content = sysData.text;
             } catch (e) { }
@@ -245,6 +255,11 @@ export class ChatComponent implements OnInit, OnDestroy {
           // this.groups = this.groups.filter(g => g.id !== msg.groupId);
           if (this.activeTarget?.type === 'group' && this.activeTarget.group.id === msg.groupId) {
             this.isRemovedFromCurrentGroup = true;
+          }
+        } else if (sysData.action === 'ADD' && sysData.targetId === this.me.userId) {
+          // Nếu được thêm lại, mở khóa UI
+          if (this.activeTarget?.type === 'group' && this.activeTarget.group.id === msg.groupId) {
+            this.isRemovedFromCurrentGroup = false;
           }
         }
         msg.content = sysData.text;
@@ -326,6 +341,7 @@ export class ChatComponent implements OnInit, OnDestroy {
       const timestamp = msg.createdAt || new Date().toISOString();
 
       if (groupIdx >= 0) {
+        console.log('[Chat] Cập nhật Group ĐÃ CÓ trong list:', msg.groupId);
         const group = { ...this.groups[groupIdx] };
         group.lastMessageAt = timestamp;
         if (Number(msg.senderId) !== Number(this.me.userId) && !isForCurrentChat) {
@@ -335,20 +351,26 @@ export class ChatComponent implements OnInit, OnDestroy {
         this.groups = [group, ...rest];
         this.cdr.detectChanges();
       } else {
-        // Group mới chưa có trong list -> reload từ server
-        this.chatService.getMyGroups().subscribe({
-          next: (freshGroups) => {
-            const newGroup = freshGroups.find(g => Number(g.id) === Number(msg.groupId));
-            if (newGroup) {
-              newGroup.lastMessageAt = timestamp;
-              if (Number(msg.senderId) !== Number(this.me.userId) && !isForCurrentChat) {
-                newGroup.hasUnread = true;
+        console.log('[Chat] Group MỚI, chờ 500ms để reload từ server:', msg.groupId);
+        // Group mới chưa có trong list -> reload từ server (delay 500ms để chờ Backend DB commit transaction)
+        setTimeout(() => {
+          this.chatService.getMyGroups().subscribe({
+            next: (freshGroups) => {
+              const newGroup = freshGroups.find(g => Number(g.id) === Number(msg.groupId));
+              console.log('[Chat] Kết quả tìm newGroup trong freshGroups:', newGroup);
+              if (newGroup) {
+                newGroup.lastMessageAt = timestamp;
+                if (Number(msg.senderId) !== Number(this.me.userId) && !isForCurrentChat) {
+                  newGroup.hasUnread = true;
+                }
+                this.groups = [newGroup, ...this.groups.filter(g => Number(g.id) !== Number(msg.groupId))];
+                this.wsService.subscribeToGroup(newGroup.id);
+                console.log('[Chat] Đã đẩy newGroup lên đầu và đánh dấu hasUnread=', newGroup.hasUnread);
               }
-              this.groups = [newGroup, ...this.groups.filter(g => Number(g.id) !== Number(msg.groupId))];
+              this.cdr.detectChanges();
             }
-            this.cdr.detectChanges();
-          }
-        });
+          });
+        }, 500);
       }
     }
   }
@@ -432,6 +454,46 @@ export class ChatComponent implements OnInit, OnDestroy {
     }, 5000);
   }
 
+  /** Polling nhóm: phát hiện nhóm mới mỗi 5 giây */
+  private startGroupPolling() {
+    // Lưu danh sách group IDs hiện tại
+    this.groups.forEach(g => this.knownGroupIds.add(Number(g.id)));
+
+    this.groupPollTimer = setInterval(() => {
+      this.chatService.getMyGroups().subscribe({
+        next: (freshGroups) => {
+          let changed = false;
+
+          freshGroups.forEach(fresh => {
+            const freshId = Number(fresh.id);
+            const existing = this.groups.find(g => Number(g.id) === freshId);
+
+            if (!existing && !this.knownGroupIds.has(freshId)) {
+              // Nhóm MỚI hoàn toàn → thêm vào đầu danh sách, đánh dấu unread
+              console.log('[GroupPoll] 🆕 Phát hiện nhóm mới:', fresh.groupName, fresh.id);
+              fresh.hasUnread = true;
+              fresh.lastMessageAt = new Date().toISOString();
+              this.groups = [fresh, ...this.groups];
+              this.knownGroupIds.add(freshId);
+              // Subscribe WebSocket cho nhóm mới
+              if (this.wsConnected) {
+                this.wsService.subscribeToGroup(fresh.id);
+              }
+              changed = true;
+            } else if (!existing && this.knownGroupIds.has(freshId)) {
+              // Nhóm đã biết nhưng không còn trong list (có thể bị xóa rồi thêm lại)
+              // Không cần xử lý thêm
+            }
+          });
+
+          if (changed) {
+            this.cdr.detectChanges();
+          }
+        }
+      });
+    }, 5000);
+  }
+
   /** Lấy timestamp mới nhất trong 2 ISO string */
   private maxDate(a?: string, b?: string): string | undefined {
     if (!a) return b;
@@ -457,6 +519,7 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   onGroupCreated(newGroup: Group) {
     this.groups = [newGroup, ...this.groups];
+    this.knownGroupIds.add(Number(newGroup.id));
     if (this.wsConnected) {
       this.wsService.subscribeToGroup(newGroup.id);
     }
@@ -468,5 +531,6 @@ export class ChatComponent implements OnInit, OnDestroy {
     this.subs.forEach(s => s.unsubscribe());
     this.wsService.disconnect();
     if (this.pollTimer) clearInterval(this.pollTimer);
+    if (this.groupPollTimer) clearInterval(this.groupPollTimer);
   }
 }
