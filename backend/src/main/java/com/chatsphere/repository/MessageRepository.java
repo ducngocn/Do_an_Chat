@@ -21,6 +21,22 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     """)
     Set<Long> findUnreadSenderIds(@Param("receiverId") Long receiverId);
 
+    /** Lấy thời gian tin nhắn cuối cùng với từng người dùng (dùng để sắp xếp sidebar) */
+    @Query(value = """
+        SELECT partner_id, MAX(created_at) AS last_message_at
+        FROM (
+            SELECT receiver_id AS partner_id, created_at
+            FROM messages
+            WHERE sender_id = :userId AND group_id IS NULL
+            UNION ALL
+            SELECT sender_id AS partner_id, created_at
+            FROM messages
+            WHERE receiver_id = :userId AND group_id IS NULL
+        ) t
+        GROUP BY partner_id
+    """, nativeQuery = true)
+    List<Object[]> findLastMessageTimePerPartner(@Param("userId") Long userId);
+
     // Cursor-based: lấy tin nhắn P2P trước một messageId nhất định
     @Query("""
         SELECT m FROM Message m
