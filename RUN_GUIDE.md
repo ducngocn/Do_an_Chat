@@ -13,9 +13,9 @@ scp -r * ducnn@192.168.68.154:~/Do_An_chat/
 
 ---
 
-### 1. Khởi động Hạ tầng Cache & Storage (Docker)
-Lệnh này bật các dịch vụ nền: Cache (Redis) và Object Storage (MinIO) trên máy `154`.
-*(Lưu ý: Database chính PostgreSQL và giao diện pgAdmin4 đang được chạy độc lập trên máy chủ `150` nên không cần bật ở đây).*
+### 1. Khởi động Hạ tầng Cache (Docker)
+Lệnh này bật dịch vụ Cache (Redis) trên máy `154`.
+*(Lưu ý: Database chính PostgreSQL, pgAdmin4 và MinIO Object Storage đang được chạy độc lập trên máy chủ `150` nên không cần bật ở đây).*
 
 ```bash
 cd ~/Do_An_chat
@@ -54,7 +54,7 @@ Sau khi cả 3 bước trên đã sẵn sàng, bạn mở trình duyệt trên m
 
 - **Giao diện Chat**: [http://192.168.68.154:4200](http://192.168.68.154:4200)
 - **Quản lý Database (pgAdmin4)**: [http://192.168.68.150:8080](http://192.168.68.150:8080) (User/Pass: `admin@chatsphere.com` / `admin`)
-- **Quản lý MinIO (File)**: [http://192.168.68.154:9000](http://192.168.68.154:9000) (User/Pass: `admin` / `admin123`)
+- **Quản lý MinIO (File)**: [http://192.168.68.150:9000](http://192.168.68.150:9000) (User/Pass: `admin` / `admin123`)
 - **API Swagger (Nếu cần)**: [http://192.168.68.154:8080/swagger-ui.html](http://192.168.68.154:8080/swagger-ui.html)
 
 ---

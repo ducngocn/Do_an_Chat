@@ -28,7 +28,7 @@ spring:
       timeout: 2000ms
 
 minio:
-  endpoint: http://192.168.68.154:9000
+  endpoint: http://192.168.68.150:9000
   access-key: admin
   secret-key: admin123
   bucket-name: chatsphere
