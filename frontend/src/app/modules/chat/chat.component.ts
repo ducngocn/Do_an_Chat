@@ -35,6 +35,7 @@ export class ChatComponent implements OnInit, OnDestroy {
   private pollTimer: any = null;
   private groupPollTimer: any = null;
   private knownGroupIds = new Set<number>();
+  hiddenGroupIds = new Set<number>();
 
   constructor(
     private authService: AuthService,
@@ -45,6 +46,14 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.me = this.authService.getCurrentUser()!;
+
+    // Load hidden groups
+    const savedHidden = localStorage.getItem('hiddenGroups_' + this.me.userId);
+    if (savedHidden) {
+      try {
+        this.hiddenGroupIds = new Set(JSON.parse(savedHidden));
+      } catch (e) {}
+    }
 
     // Kết nối WebSocket
     this.wsService.connect();
@@ -340,6 +349,12 @@ export class ChatComponent implements OnInit, OnDestroy {
       const groupIdx = this.groups.findIndex(g => Number(g.id) === Number(msg.groupId));
       const timestamp = msg.createdAt || new Date().toISOString();
 
+      // Nếu nhóm đang bị ẩn thì hiện lại
+      if (this.hiddenGroupIds.has(Number(msg.groupId))) {
+        this.hiddenGroupIds.delete(Number(msg.groupId));
+        this.saveHiddenGroups();
+      }
+
       if (groupIdx >= 0) {
         console.log('[Chat] Cập nhật Group ĐÃ CÓ trong list:', msg.groupId);
         const group = { ...this.groups[groupIdx] };
@@ -522,6 +537,19 @@ export class ChatComponent implements OnInit, OnDestroy {
     this.knownGroupIds.add(Number(newGroup.id));
     if (this.wsConnected) {
       this.wsService.subscribeToGroup(newGroup.id);
+    }
+  }
+
+  saveHiddenGroups() {
+    localStorage.setItem('hiddenGroups_' + this.me.userId, JSON.stringify(Array.from(this.hiddenGroupIds)));
+  }
+
+  onHideGroup(groupId: number) {
+    this.hiddenGroupIds.add(groupId);
+    this.saveHiddenGroups();
+    this.groups = [...this.groups]; // trigger change detection for sidebar
+    if (this.activeTarget?.type === 'group' && this.activeTarget.group.id === groupId) {
+      this.activeTarget = null;
     }
   }
 

@@ -14,11 +14,14 @@ export class SidebarComponent {
   @Input() me!: AuthResponse;
   @Input() activeTarget: ChatTarget | null = null;
 
+  @Input() hiddenGroupIds: Set<number> = new Set();
+
   @Output() userSelected  = new EventEmitter<User>();
   @Output() groupSelected = new EventEmitter<Group>();
   @Output() logout        = new EventEmitter<void>();
   @Output() createGroup   = new EventEmitter<void>();
   @Output() manageGroup   = new EventEmitter<Group>();
+  @Output() hideGroup     = new EventEmitter<number>();
 
   searchQuery = '';
   activeTab: 'users' | 'groups' = 'users';
@@ -28,7 +31,7 @@ export class SidebarComponent {
   }
 
   get hasUnreadGroups(): boolean {
-    return this.groups.some(g => g.hasUnread);
+    return this.groups.some(g => g.hasUnread && !this.hiddenGroupIds.has(g.id));
   }
 
   get filteredUsers() {
@@ -39,7 +42,9 @@ export class SidebarComponent {
 
   get filteredGroups() {
     const q = this.searchQuery.toLowerCase();
-    return this.groups.filter(g => g.groupName.toLowerCase().includes(q));
+    return this.groups.filter(g => 
+      !this.hiddenGroupIds.has(g.id) && g.groupName.toLowerCase().includes(q)
+    );
   }
 
   isActiveUser(user: User): boolean {
