@@ -39,7 +39,8 @@ public class GroupController {
     @PostMapping("/{groupId}/members/{userId}")
     public ResponseEntity<?> addMember(@PathVariable Long groupId, @PathVariable Long userId,
                                         @AuthenticationPrincipal UserDetails userDetails) {
-        groupService.addMember(groupId, userId);
+        User me = userService.getByUsername(userDetails.getUsername());
+        groupService.addMember(groupId, userId, me.getId());
         return ResponseEntity.ok(Map.of("message", "Đã thêm thành viên"));
     }
 

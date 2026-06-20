@@ -30,25 +30,54 @@ public class GroupService {
                 ChatGroup.builder().groupName(groupName).adminId(adminId).build());
 
         // Admin tự động là thành viên đầu tiên
-        addMember(group.getId(), adminId);
+        addMember(group.getId(), adminId, adminId);
         return group;
     }
 
     @Transactional
-    public void addMember(Long groupId, Long userId) {
+    public void addMember(Long groupId, Long userId, Long requesterId) {
         if (!userRepository.existsById(userId)) throw new RuntimeException("User không tồn tại");
-        if (groupMemberRepository.existsByIdGroupIdAndIdUserId(groupId, userId)) return;
 
         ChatGroup group = groupRepository.findById(groupId)
                 .orElseThrow(() -> new RuntimeException("Nhóm không tồn tại"));
-        com.chatsphere.model.User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User không tồn tại"));
 
-        GroupMember member = new GroupMember();
-        member.setId(new GroupMemberId(groupId, userId));
-        member.setGroup(group);
-        member.setUser(user);
-        groupMemberRepository.save(member);
+        // Nếu đã là thành viên thì update lại status thành ACTIVE, nếu chưa thì tạo mới
+        groupMemberRepository.findByIdGroupIdAndIdUserId(groupId, userId).ifPresentOrElse(member -> {
+            if ("REMOVED".equals(member.getStatus())) {
+                member.setStatus("ACTIVE");
+                member.setJoinedAt(java.time.LocalDateTime.now());
+                groupMemberRepository.save(member);
+            }
+        }, () -> {
+            com.chatsphere.model.User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("User không tồn tại"));
+            GroupMember member = new GroupMember();
+            member.setId(new GroupMemberId(groupId, userId));
+            member.setGroup(group);
+            member.setUser(user);
+            member.setStatus("ACTIVE");
+            groupMemberRepository.save(member);
+        });
+
+        // Gửi thông báo hệ thống và WebSocket nếu thêm người khác
+        if (!userId.equals(requesterId)) {
+            com.chatsphere.model.User requester = userRepository.findById(requesterId).orElseThrow();
+            com.chatsphere.model.User target = userRepository.findById(userId).orElseThrow();
+            
+            MessagePayload payload = new MessagePayload();
+            payload.setGroupId(groupId);
+            payload.setType(MessageType.SYSTEM);
+            String text = requester.getFullName() + " đã thêm " + target.getFullName() + " vào nhóm.";
+            String jsonContent = String.format("{\"action\":\"ADD\", \"targetId\":%d, \"text\":\"%s\"}", userId, text);
+            payload.setContent(jsonContent);
+
+            MessageResponse msg = chatService.saveMessage(requesterId, payload);
+            
+            // Broadcast cho nhóm (các thành viên đã subscribe)
+            messagingTemplate.convertAndSend("/topic/group." + groupId, msg);
+            // Gửi thẳng vào inbox cá nhân của người mới để frontend tự update Sidebar
+            messagingTemplate.convertAndSendToUser(target.getUsername(), "/queue/messages", msg);
+        }
     }
 
     @Transactional

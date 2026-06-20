@@ -7,6 +7,6 @@ import java.util.List;
 
 public interface GroupRepository extends JpaRepository<ChatGroup, Long> {
 
-    @Query("SELECT g FROM ChatGroup g JOIN GroupMember gm ON g.id = gm.id.groupId WHERE gm.id.userId = :userId")
+    @Query("SELECT g FROM ChatGroup g JOIN GroupMember gm ON g.id = gm.id.groupId WHERE gm.id.userId = :userId AND gm.status = 'ACTIVE'")
     List<ChatGroup> findGroupsByUserId(Long userId);
 }
