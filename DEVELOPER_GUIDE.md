@@ -37,7 +37,8 @@ Mở cửa sổ Terminal thứ 3, di chuyển vào thư mục `frontend` và ch�
 ```bash
 cd frontend
 npm install
-npx ng serve
+npx ng serve --host 0.0.0.0
+
 ```
 
 ---
