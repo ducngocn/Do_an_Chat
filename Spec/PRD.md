@@ -4,7 +4,7 @@
 *   **Tên dự án:** ChatSphere (Real-time Messaging Platform)
 *   **Version:** 1.0.0
 *   **Trạng thái:** Draft
-*   **Product Manager:** Gemini AI & Nguyễn Ngọc Đức
+*   **Product Manager:** Nguyễn Ngọc Đức
 
 ## 2. Mục tiêu sản phẩm
 Xây dựng một nền tảng trò chuyện trực tuyến thời gian thực, cho phép người dùng kết nối, gửi tin nhắn đa phương tiện và quản lý nhóm trò chuyện một cách mượt mà trên mọi thiết bị (Responsive).
