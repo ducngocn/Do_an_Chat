@@ -37,12 +37,38 @@ public class FileService {
                     .contentType(file.getContentType())
                     .build());
 
-            // Trả về URL trực tiếp
-            return endpoint + "/" + bucketName + "/" + objectName;
+            // Trả về URL nội bộ qua Backend Proxy
+            return "/api/files/" + objectName;
 
         } catch (Exception e) {
             log.error("Upload MinIO thất bại: {}", e.getMessage());
             throw new RuntimeException("Upload file thất bại");
+        }
+    }
+
+    /** Lấy thông tin metadata của file (để biết Content-Type và dung lượng) */
+    public StatObjectResponse getFileStat(String objectName) {
+        try {
+            return minioClient.statObject(StatObjectArgs.builder()
+                    .bucket(bucketName)
+                    .object(objectName)
+                    .build());
+        } catch (Exception e) {
+            log.error("Lấy thông tin file thất bại: {}", e.getMessage());
+            throw new RuntimeException("File không tồn tại", e);
+        }
+    }
+
+    /** Lấy luồng dữ liệu (Stream) của file từ MinIO */
+    public java.io.InputStream getFileStream(String objectName) {
+        try {
+            return minioClient.getObject(GetObjectArgs.builder()
+                    .bucket(bucketName)
+                    .object(objectName)
+                    .build());
+        } catch (Exception e) {
+            log.error("Tải file thất bại: {}", e.getMessage());
+            throw new RuntimeException("Không thể tải file", e);
         }
     }
 

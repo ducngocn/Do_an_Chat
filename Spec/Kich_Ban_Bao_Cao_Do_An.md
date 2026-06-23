@@ -24,11 +24,11 @@ Nếu giáo viên hỏi: **"Hệ thống của em lưu DB như thế nào, luồ
    - Lớp Service tạo ra một Entity (ví dụ đối tượng `Message.java`), gọi lệnh `repository.save()`. 
    - Ngay lập tức, Spring Data JPA ngầm dịch đối tượng Java đó thành câu lệnh `INSERT INTO messages...` của SQL và đẩy vào **PostgreSQL**.
 
-3. **Luồng lưu File (Sự kết hợp giữa MinIO & PostgreSQL):**
-   - Khi User gửi ảnh, tấm ảnh (nhị phân) không chui vào PostgreSQL. Nó được đẩy thẳng lên Server **MinIO**.
-   - MinIO cất tấm ảnh đó vào ổ cứng và nhả về 1 cái đường link (ví dụ: `http://localhost:9000/chatsphere/anh-123.jpg`).
-   - Sau đó Backend lấy đúng cái link chữ đó, lưu vào cột `file_url` trong bảng `messages` trên **PostgreSQL**. 
-   - Nhờ vậy, Database PostgreSQL luôn luôn nhẹ và truy vấn cực nhanh vì nó chỉ chứa Text.
+3. **Luồng lưu File (Sự kết hợp giữa MinIO & PostgreSQL) qua Backend Proxy:**
+   - Khi User gửi ảnh, tấm ảnh (nhị phân) không chui vào PostgreSQL. Nó được đẩy lên Server **MinIO** thông qua Backend.
+   - Để bảo mật và tránh lộ địa chỉ IP mạng nội bộ, Backend sẽ giấu MinIO đi và chỉ tạo ra 1 đường link tương đối (ví dụ: `/api/files/anh-123.jpg`).
+   - Sau đó Backend lấy link nội bộ đó lưu vào cột `file_url` trong bảng `messages` trên **PostgreSQL**. 
+   - Khi người dùng muốn xem ảnh, trình duyệt gọi vào Backend, Backend sẽ tự động lấy luồng dữ liệu (Stream) từ MinIO và trả về. Nhờ vậy kiến trúc được bảo mật tuyệt đối.
 
 ### 1.3. Thiết Kế Cơ Sở Dữ Liệu (Database Schema) & Ràng Buộc
 Hệ thống sử dụng PostgreSQL với **5 bảng chính**. Dưới đây là chi tiết các trường (cột), Khóa chính (Primary Key - PK) và Khóa ngoại (Foreign Key - FK) cùng cách chúng liên kết với nhau.
@@ -70,7 +70,7 @@ Bảng này dùng để giải quyết quan hệ Nhiều-Nhiều (1 User tham gi
 - `group_id` (FK): Trỏ tới `groups(id)` (Nhóm nhận tin nhắn). *Nếu là chat cá nhân thì cột này sẽ mang giá trị NULL.*
 - `content`: Nội dung tin nhắn chữ (TEXT).
 - `type`: Phân loại tin nhắn ('TEXT', 'FILE', 'IMAGE', 'SYSTEM').
-- `file_url`: Nếu gửi file/ảnh, cột này sẽ chứa link public từ MinIO.
+- `file_url`: Nếu gửi file/ảnh, cột này sẽ chứa link nội bộ của Backend (Proxy).
 - `is_read`: Đánh dấu "Đã xem" (TRUE/FALSE).
 - *Lưu ý về Index*: Bảng này được đánh Index (Chỉ mục) cực mạnh cho cặp `(sender_id, receiver_id)` và `(group_id)` để tăng tốc độ truy xuất dữ liệu khi người dùng cuộn lịch sử chat lên trên (Lazy Loading).
 
@@ -221,8 +221,8 @@ public ResponseEntity<Void> markRead(@PathVariable Long partnerId, @Authenticati
 
 
 
-## 🌟 8. Hệ thống Upload Ảnh/File (Object Storage - MinIO)
-Tách biệt nơi lưu trữ File để tăng tốc độ. Backend chỉ dùng SDK đẩy file lên MinIO và nhận link trả về.
+## 🌟 8. Hệ thống Upload Ảnh/File qua Backend Proxy (Bảo mật MinIO)
+Tách biệt nơi lưu trữ File để tăng tốc độ. Để bảo mật hệ thống MinIO, Backend đóng vai trò làm Proxy trung gian, giấu kín đường dẫn MinIO và chỉ trả về link API nội bộ.
 > 👉 **Chỉ code ở:** `backend/src/main/java/com/chatsphere/service/FileService.java`
 
 ```java
@@ -237,13 +237,13 @@ public String upload(MultipartFile file) {
             .contentType(file.getContentType())
             .build());
 
-    // Ghép URL công khai và trả về cho người dùng
-    return endpoint + "/" + bucketName + "/" + objectName;
+    // Trả về URL nội bộ qua Backend Proxy (Bảo mật MinIO)
+    return "/api/files/" + objectName;
 }
 ```
 
-🗣️ **Học thuộc lòng (Cách giải thích với thầy cô):**
-> *"Dạ đoạn này dùng để gửi ảnh. Em không lưu trực tiếp ảnh vào Database vì nó làm nặng và chậm hệ thống. Hàm này sẽ bê cục file ảnh đó vứt lên một cái kho riêng tên là MinIO. Kho MinIO cất ảnh xong sẽ nhả ra 1 cái link URL chữ, và em chỉ lấy đúng cái chữ đó lưu vào Database thôi ạ."*
+🗣️ **Học thuộc lòng (Cách giải thích với thầy cô - Rất dễ ăn điểm cộng):**
+> *"Dạ đoạn này dùng để gửi ảnh. Thay vì lưu trực tiếp ảnh vào Database làm nặng hệ thống, em đẩy ảnh sang một máy chủ lưu trữ chuyên dụng là MinIO. Đặc biệt, để **bảo mật**, em thiết kế mô hình **Backend Proxy**. Tức là hệ thống sẽ giấu kín địa chỉ của MinIO, chỉ lưu vào Database một đường link ảo của Backend (`/api/files/...`). Khi người dùng ấn xem ảnh, Backend sẽ đứng ra làm trung gian kéo ảnh từ MinIO về. Cách này giúp chặn đứng mọi sự truy cập trái phép trực tiếp vào kho lưu trữ ạ!"*
 
 ---
 
