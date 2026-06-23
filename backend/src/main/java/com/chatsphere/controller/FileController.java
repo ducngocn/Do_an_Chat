@@ -34,4 +34,18 @@ public class FileController {
         String url = fileService.upload(file);
         return ResponseEntity.ok(Map.of("url", url));
     }
+
+    @GetMapping("/{filename:.+}")
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> download(@PathVariable String filename) {
+        try {
+            io.minio.StatObjectResponse stat = fileService.getFileStat(filename);
+            java.io.InputStream stream = fileService.getFileStream(filename);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(stat.contentType()))
+                    .contentLength(stat.size())
+                    .body(new org.springframework.core.io.InputStreamResource(stream));
+        } catch (Exception e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
 }
